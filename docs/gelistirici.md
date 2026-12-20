@@ -1,5 +1,7 @@
 # Geliştirici notları
 
+**Türkçe** | [English](developer.md)
+
 ## Derleme
 
 Gerekenler: JDK 17, Android SDK, NDK `25.1.8937393`, Rust (stable) ve [cargo-ndk](https://github.com/bbqsrc/cargo-ndk).

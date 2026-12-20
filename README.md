@@ -1,5 +1,7 @@
 # Kalkan DPI
 
+**Türkçe** | [English](README.en.md)
+
 İnternet sağlayıcılarının DPI (derin paket incelemesi) ile yaptığı engelleri telefonun içinde aşan, root gerektirmeyen bir Android uygulaması. Paketleri işleyen çekirdek Rust ile sıfırdan yazıldı; ciadpi, byedpi ya da zapret gibi harici bir araç kullanmaz.
 
 Web sitesi: https://kalkan.lynux.dev
