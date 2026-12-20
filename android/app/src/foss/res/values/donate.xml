@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Set these to your own donation page and repository before publishing. -->
-    <string name="donate_label_primary" translatable="false">Liberapay</string>
-    <string name="donate_url_primary" translatable="false">https://liberapay.com/</string>
-    <string name="source_url" translatable="false">https://github.com/</string>
+    <string name="donate_label_primary" translatable="false">Patreon</string>
+    <string name="donate_url_primary" translatable="false">https://www.patreon.com/Lynuxae</string>
+    <string name="source_url" translatable="false">https://github.com/lynuxae81/kalkan-dpi</string>
 </resources>
