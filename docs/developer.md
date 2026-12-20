@@ -19,13 +19,6 @@ cd android && ./gradlew assembleFossRelease
 
 The APK is written to `android/app/build/outputs/apk/foss/release/`. To skip the Rust step and use the prebuilt `.so` files, add `-Pkalkan.skipRust=true`.
 
-There are two flavors:
-
-| | `foss` | `play` |
-|---|---|---|
-| Closed-source dependencies | none | Google Play Billing only |
-| Strategy finder and network triggers | included | Pro |
-
 For architecture details, see [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Publishing a release

@@ -19,13 +19,6 @@ cd android && ./gradlew assembleFossRelease
 
 APK `android/app/build/outputs/apk/foss/release/` altına çıkar. Rust adımını atlayıp hazır `.so` dosyalarını kullanmak için `-Pkalkan.skipRust=true` ekle.
 
-İki sürüm var:
-
-| | `foss` | `play` |
-|---|---|---|
-| Kapalı kaynak bağımlılık | yok | yalnızca Google Play Billing |
-| Strateji bulucu ve ağ tetikleyicileri | açık | Pro |
-
 Mimari ayrıntılar için [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Sürüm yayınlama
