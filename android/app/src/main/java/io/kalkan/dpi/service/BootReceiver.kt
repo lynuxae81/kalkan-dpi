@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import io.kalkan.dpi.container
-import io.kalkan.dpi.domain.ProFeature
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -20,7 +19,7 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val c = context.container
                 val s = c.settings.current()
-                val automation = s.automationEnabled && c.entitlements.isUnlocked(ProFeature.SMART_NETWORK_TRIGGERS)
+                val automation = s.automationEnabled
                 when {
                     automation -> VpnController.startAutomation(context)
                     s.startOnBoot -> VpnController.connect(context)

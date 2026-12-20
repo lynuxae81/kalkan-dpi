@@ -44,7 +44,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.kalkan.dpi.AppContainer
 import io.kalkan.dpi.domain.AppSettings
-import io.kalkan.dpi.domain.ProFeature
 import io.kalkan.dpi.service.NetworkRules
 import io.kalkan.dpi.service.VpnController
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,7 +51,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class AutomationViewModel(private val c: AppContainer) : ViewModel() {
-    val entitlements = c.entitlements
     val settings = c.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
 
     private fun changed(context: Context, block: suspend () -> Unit) = viewModelScope.launch {
@@ -60,7 +58,7 @@ class AutomationViewModel(private val c: AppContainer) : ViewModel() {
         val s = c.settings.current()
         val app = context.applicationContext
         // Standby service applies the rules; it stops itself once automation is off and no tunnel runs.
-        if (s.automationEnabled && entitlements.isUnlocked(ProFeature.SMART_NETWORK_TRIGGERS)) VpnController.startAutomation(app)
+        if (s.automationEnabled) VpnController.startAutomation(app)
         else VpnController.refreshAutomationIfRunning(app)
     }
 
@@ -83,7 +81,7 @@ fun AutomationScreen(vm: AutomationViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ProGate(vm.entitlements, ProFeature.SMART_NETWORK_TRIGGERS) { AutomationContent(vm) }
+        AutomationContent(vm)
     }
 }
 

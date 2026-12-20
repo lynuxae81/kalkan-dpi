@@ -136,7 +136,7 @@ fun SettingsScreen(vm: SettingsViewModel, onOpenAppPicker: () -> Unit) {
             }) { Text("Pil optimizasyonu ayarları") }
         }
 
-        FlavorSupportSection(vm.c.entitlements)
+        FlavorSupportSection()
 
         SectionCard("Hakkında") {
             Text("Kalkan DPI ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")

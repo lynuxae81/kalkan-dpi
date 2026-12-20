@@ -12,7 +12,6 @@ import io.kalkan.dpi.core.NativeCore
 import io.kalkan.dpi.data.EngineConfigFactory
 import io.kalkan.dpi.domain.AppSettings
 import io.kalkan.dpi.domain.EngineStats
-import io.kalkan.dpi.domain.ProFeature
 import io.kalkan.dpi.domain.VpnState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -111,8 +110,7 @@ class KalkanVpnService : VpnService() {
 
     private suspend fun refreshAutomation() {
         val settings = container.settings.current()
-        val allowed = container.entitlements.isUnlocked(ProFeature.SMART_NETWORK_TRIGGERS)
-        if (!settings.automationEnabled || !allowed) {
+        if (!settings.automationEnabled) {
             stopAutomation()
             if (engineHandle == 0L && VpnController.state.value !is VpnState.Connecting) shutdown()
             return
