@@ -21,7 +21,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.kalkan.dpi.AppContainer
-import io.kalkan.dpi.domain.ProFeature
 import io.kalkan.dpi.domain.finder.FinderProgress
 import io.kalkan.dpi.domain.finder.FinderResult
 import io.kalkan.dpi.domain.finder.StrategyFinder
@@ -32,7 +31,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class FinderViewModel(private val c: AppContainer) : ViewModel() {
-    val entitlements = c.entitlements
     private val finder = StrategyFinder()
     private val _progress = MutableStateFlow<FinderProgress?>(null)
     val progress = _progress.asStateFlow()
@@ -62,7 +60,7 @@ class FinderViewModel(private val c: AppContainer) : ViewModel() {
 @Composable
 fun FinderSection(vm: FinderViewModel) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ProGate(vm.entitlements, ProFeature.AUTO_STRATEGY_FINDER) { FinderCard(vm) }
+        FinderCard(vm)
     }
 }
 

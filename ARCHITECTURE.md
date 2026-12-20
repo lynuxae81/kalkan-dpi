@@ -28,13 +28,12 @@ android/                      Gradle projesi (AGP 8.5.2, Kotlin 2.0.21, Compose 
   core/native/                Android kütüphanesi: NativeCore (external fun) + jniLibs; cargo-ndk görevi
   app/
     src/main/                 Ortak kod (Clean Architecture + MVVM)
-      domain/                 Modeller, repository arayüzleri, FeatureEntitlementProvider
+      domain/                 Modeller, repository arayüzleri
       data/                   DataStore ayarları, strategies.json deposu, uygulama tarayıcı
       service/                KalkanVpnService, NetworkRules (NetworkCallback), BootReceiver, TileService
       ui/                     Compose: Bağlantı · Stratejiler · Otomasyon · Ayarlar
       assets/strategies.json  Rust motorunun parametreleriyle profiller (TR operatörleri + genel)
-    src/foss/                 FossEntitlementProvider (her şey açık) + Bağış ekranı
-    src/play/                 PlayEntitlementProvider (Google Play Billing, yalnızca playImplementation)
+    src/foss/                 Bağış ekranı
 ```
 
 ## 2. Veri yolu
@@ -53,19 +52,15 @@ Uygulama ──► TUN (VpnService) ──► dpi-core / ipstack
 Uygulamanın kendi paketi her zaman VPN dışında tutulur (allowed/disallowed listesi) ve ek
 güvenlik olarak çekirdeğin açtığı her soket `VpnService.protect(fd)` ile korunur.
 
-## 3. Flavor izolasyonu
+## 3. Dağıtım
 
-| | `foss` | `play` |
-|---|---|---|
-| Kapalı kaynak bağımlılık | yok | `com.android.billingclient` (yalnızca `playImplementation`) |
-| Pro özellikler | hepsi açık | `FeatureEntitlementProvider` ile kilitli |
-| Ek ekran | Destek Ol / Bağış | Pro'ya yükselt |
+Tek sürüm vardır: `foss`. Kapalı kaynak kütüphane, reklam veya analiz içermez; bütün özellikler ücretsizdir.
 
 ## 4. Fazlar ve doğrulama kapıları
 
 | Faz | İçerik | Kapı |
 |---|---|---|
 | 1 | dpi-core (SNI, split/disorder, DoH) + JNI | `cargo test`, `cargo ndk -t arm64-v8a -t armeabi-v7a build --release` |
-| 2 | Android iskelet, flavor'lar, VpnService, tunFd → Rust, Bağlan/Kes | `gradlew assembleFossDebug assemblePlayDebug` |
+| 2 | Android iskelet, flavor'lar, VpnService, tunFd → Rust, Bağlan/Kes | `gradlew assembleFossDebug` |
 | 3 | DoH ayarları, uygulama filtreleri, Hızlı Karo | aynı |
 | 4 | Strateji bulucu, ağ tetikleyicileri, UI cilası | temiz derleme + `foss` bağımlılık ağacı denetimi |

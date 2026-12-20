@@ -1,6 +1,5 @@
 package io.kalkan.dpi.flavor
 
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -17,25 +16,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.kalkan.dpi.R
-import io.kalkan.dpi.domain.FeatureEntitlementProvider
 import io.kalkan.dpi.ui.screens.SectionCard
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-
-/** FOSS build: no proprietary SDKs, no ads, no trackers — every feature is unlocked. */
-object Flavor {
-    fun createEntitlements(context: Context): FeatureEntitlementProvider = FossEntitlementProvider
-}
-
-object FossEntitlementProvider : FeatureEntitlementProvider {
-    override val isPro: StateFlow<Boolean> = MutableStateFlow(true)
-    override val canPurchase = false
-    override suspend fun purchasePro(activity: Activity): Result<Unit> = Result.success(Unit)
-}
 
 /** "Destek Ol / Bağış" section shown in Settings. */
 @Composable
-fun FlavorSupportSection(entitlements: FeatureEntitlementProvider) {
+fun FlavorSupportSection() {
     val ctx = LocalContext.current
     SectionCard("Destek Ol / Bağış") {
         Text(

@@ -28,15 +28,10 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
+        // Single distribution: no proprietary SDKs, every feature free. The flavor is kept so
+        // task names and the APK path (outputs/apk/foss/release/) stay stable for CI.
         create("foss") {
             dimension = "distribution"
-            // F-Droid / GitHub: no proprietary SDKs, every feature unlocked.
-            buildConfigField("boolean", "IS_FOSS", "true")
-        }
-        create("play") {
-            dimension = "distribution"
-            applicationIdSuffix = ".play"
-            buildConfigField("boolean", "IS_FOSS", "false")
         }
     }
 
@@ -98,9 +93,4 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.compose.ui.tooling)
-
-    // Proprietary Google Play Billing lives ONLY in the play flavor.
-    "playImplementation"(libs.play.billing.ktx)
-    // Billing transitively pulls Fragment 1.1; ActivityResult APIs need >= 1.3.
-    "playImplementation"(libs.androidx.fragment.ktx)
 }
