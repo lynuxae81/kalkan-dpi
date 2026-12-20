@@ -24,19 +24,20 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # The runner image already ships the Android SDK (ANDROID_HOME); only the NDK is added.
       - name: Install NDK
-        run: sdkmanager --install "ndk;25.1.8937393"
+        run: |
+          SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)
+          (yes || true) | "$SDKMANAGER" --install "ndk;25.1.8937393" > /dev/null
+          ls "$ANDROID_HOME/ndk"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
