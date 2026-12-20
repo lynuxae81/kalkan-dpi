@@ -49,6 +49,8 @@ data class AppSettings(
     val autoStartOnMobile: Boolean = false,
     val stopOnSsids: Set<String> = emptySet(),
     val startOnBoot: Boolean = false,
+    /** Hosts relayed without desync; see [BypassDomains]. */
+    val bypassDomains: Set<String> = BypassDomains.DEFAULTS,
 ) {
     val automationEnabled: Boolean get() = autoStartOnMobile || stopOnSsids.isNotEmpty()
 
@@ -73,6 +75,7 @@ data class EngineStats(
     val quic_blocked: Long = 0,
     val ipv6_blocked: Long = 0,
     val connect_failures: Long = 0,
+    val bypassed: Long = 0,
 )
 
 sealed interface VpnState {

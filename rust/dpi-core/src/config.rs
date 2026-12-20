@@ -248,6 +248,8 @@ pub struct EngineConfig {
     pub connect_timeout_ms: u64,
     pub udp_idle_timeout_s: u64,
     pub tcp_idle_timeout_s: u64,
+    /// Domains (and their subdomains) whose connections are relayed without desync.
+    pub bypass_domains: Vec<String>,
 }
 
 impl Default for EngineConfig {
@@ -262,6 +264,7 @@ impl Default for EngineConfig {
             connect_timeout_ms: 10_000,
             udp_idle_timeout_s: 60,
             tcp_idle_timeout_s: 600,
+            bypass_domains: Vec::new(),
         }
     }
 }
@@ -275,6 +278,14 @@ impl EngineConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn engine_config_bypass_list_is_optional() {
+        let old: EngineConfig = EngineConfig::from_json(r#"{"block_quic":false}"#).unwrap();
+        assert!(old.bypass_domains.is_empty());
+        let new = EngineConfig::from_json(r#"{"bypass_domains":["gov.tr","*.google.com"]}"#).unwrap();
+        assert_eq!(new.bypass_domains, vec!["gov.tr", "*.google.com"]);
+    }
 
     #[test]
     fn pos_spec_parsing() {

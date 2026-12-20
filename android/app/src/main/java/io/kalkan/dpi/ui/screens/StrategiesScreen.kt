@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.kalkan.dpi.AppContainer
 import io.kalkan.dpi.domain.AppSettings
+import io.kalkan.dpi.domain.BypassDomains
 import io.kalkan.dpi.service.VpnController
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -34,6 +35,29 @@ class StrategiesViewModel(private val c: AppContainer) : ViewModel() {
     fun select(context: Context, id: String) = viewModelScope.launch {
         c.settings.setStrategy(id)
         VpnController.reloadIfRunning(context.applicationContext)
+    }
+
+    /// Adds a bypass domain; returns false when the input is not a valid domain name.
+    fun addBypass(context: Context, input: String): Boolean {
+        val d = BypassDomains.normalize(input) ?: return false
+        updateBypass(context) { it + d }
+        return true
+    }
+
+    fun removeBypass(context: Context, domain: String) = updateBypass(context) { it - domain }
+
+    fun resetBypass(context: Context) = viewModelScope.launch {
+        c.settings.resetBypassDomains()
+        VpnController.reloadIfRunning(context.applicationContext)
+    }
+
+    private fun updateBypass(context: Context, change: (Set<String>) -> Set<String>) = viewModelScope.launch {
+        val cur = c.settings.current().bypassDomains
+        val next = change(cur)
+        if (next != cur) {
+            c.settings.setBypassDomains(next)
+            VpnController.reloadIfRunning(context.applicationContext)
+        }
     }
 }
 
@@ -69,5 +93,6 @@ fun StrategiesScreen(vm: StrategiesViewModel, header: @Composable () -> Unit = {
                 )
             }
         }
+        item(key = "bypass") { BypassSection(vm, settings.bypassDomains) }
     }
 }

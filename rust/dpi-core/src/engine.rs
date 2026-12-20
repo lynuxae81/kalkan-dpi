@@ -2,6 +2,7 @@
 //! terminates every app connection locally and re-originates it from a protected socket,
 //! applying the desync strategy to the first payload.
 
+use crate::bypass::DomainMatcher;
 use crate::config::EngineConfig;
 use crate::desync;
 use crate::doh::{DohClient, DohEndpoint};
@@ -28,6 +29,8 @@ pub struct Shared {
     pub protector: Protector,
     pub stats: Arc<Stats>,
     pub resolver: Resolver,
+    /// Compiled once from `config.bypass_domains`.
+    pub bypass: DomainMatcher,
 }
 
 pub type Ctx = Arc<Shared>;
@@ -39,7 +42,8 @@ impl Shared {
         let doh = DohClient::new(endpoint, protector.clone(), Duration::from_millis(config.dns.timeout_ms.max(1000)));
         let block_aaaa = config.dns.block_aaaa || config.block_ipv6;
         let resolver = Resolver::new(doh, block_aaaa, config.dns.cache_size, stats.clone());
-        Ok(Arc::new(Shared { config, protector, stats, resolver }))
+        let bypass = DomainMatcher::new(&config.bypass_domains);
+        Ok(Arc::new(Shared { config, protector, stats, resolver, bypass }))
     }
 }
 
@@ -196,6 +200,14 @@ pub(crate) async fn read_first_payload<S: AsyncRead + Unpin>(client: &mut S, fir
     Ok(buf)
 }
 
+/// Hostname the first payload is addressed to: TLS SNI, else HTTP Host.
+fn first_host(first: &[u8]) -> Option<String> {
+    if let Some(sni) = tls::parse_sni(first) {
+        return Some(sni.host);
+    }
+    http::find_host(first).map(|h| h.host)
+}
+
 /// Counts bytes flowing through the upstream socket.
 struct Counted<S> {
     inner: S,
@@ -249,7 +261,15 @@ where
         }
     };
     let first = first?;
-    if !first.is_empty() {
+    let bypass = !first.is_empty()
+        && !ctx.bypass.is_empty()
+        && first_host(&first).is_some_and(|h| ctx.bypass.matches(&h));
+    if bypass {
+        // Listed domain: forward the first message exactly as the app sent it.
+        server.write_all(&first).await?;
+        Stats::add(&stats.bytes_up, first.len() as u64);
+        Stats::inc(&stats.bypassed);
+    } else if !first.is_empty() {
         let plan = desync::send(&mut server, &cfg.strategy, &first).await?;
         Stats::add(&stats.bytes_up, first.len() as u64);
         if !plan.cuts.is_empty() || plan.data.len() != first.len() {
@@ -363,6 +383,51 @@ mod tests {
         let s = ctx.stats.snapshot();
         assert_eq!((s.tcp_total, s.tcp_active, s.desync_applied), (1, 0, 1));
         assert!(s.bytes_up >= ch.len() as u64 && s.bytes_down >= 12);
+    }
+
+    /// Runs one session with a tlsrec+split strategy and returns (bytes the server got, stats).
+    async fn session_bytes(sni: &str, bypass: &[&str]) -> (Vec<u8>, Vec<u8>, StatsSnapshot) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let dst = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut got = Vec::new();
+            s.read_to_end(&mut got).await.unwrap();
+            got
+        });
+        let mut config = EngineConfig::default();
+        config.strategy = Strategy {
+            mode: DesyncMode::Split,
+            positions: vec![PosSpec::abs(1)],
+            tls_record_split: Some("sni".parse().unwrap()),
+            ..Default::default()
+        };
+        config.bypass_domains = bypass.iter().map(|s| s.to_string()).collect();
+        let ctx = Shared::new(config, Arc::new(net::NoProtect)).unwrap();
+        let ch = client_hello(sni);
+        let (mut app, engine_side) = tokio::io::duplex(64 * 1024);
+        let ctx2 = ctx.clone();
+        let session = tokio::spawn(async move { handle_tcp(&ctx2, engine_side, dst).await });
+        app.write_all(&ch).await.unwrap();
+        app.shutdown().await.unwrap();
+        let got = server.await.unwrap();
+        drop(app);
+        session.await.unwrap().unwrap();
+        (ch, got, ctx.stats.snapshot())
+    }
+
+    #[tokio::test]
+    async fn bypassed_host_is_relayed_untouched() {
+        let (ch, got, s) = session_bytes("www.turkiye.gov.tr", &["gov.tr", "google.com"]).await;
+        assert_eq!(got, ch, "server must receive the ClientHello byte-for-byte");
+        assert_eq!((s.bypassed, s.desync_applied), (1, 0));
+    }
+
+    #[tokio::test]
+    async fn other_hosts_still_get_desync() {
+        let (ch, got, s) = session_bytes("discord.com", &["gov.tr", "evildiscord.com"]).await;
+        assert_ne!(got, ch, "tlsrec must have rewritten the record");
+        assert_eq!((s.bypassed, s.desync_applied), (0, 1));
     }
 
     /// Server-speaks-first protocols must not be blocked by the first-payload wait.

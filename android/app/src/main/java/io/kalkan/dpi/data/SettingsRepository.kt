@@ -32,6 +32,7 @@ class SettingsRepository(context: Context) {
         val autoMobile = booleanPreferencesKey("auto_start_mobile")
         val stopSsids = stringSetPreferencesKey("stop_ssids")
         val startOnBoot = booleanPreferencesKey("start_on_boot")
+        val bypassDomains = stringSetPreferencesKey("bypass_domains")
     }
 
     val settings: Flow<AppSettings> = store.data.map { p ->
@@ -47,6 +48,8 @@ class SettingsRepository(context: Context) {
             autoStartOnMobile = p[Keys.autoMobile] ?: d.autoStartOnMobile,
             stopOnSsids = p[Keys.stopSsids] ?: d.stopOnSsids,
             startOnBoot = p[Keys.startOnBoot] ?: d.startOnBoot,
+            // Absent key = defaults; an empty set means the user removed every entry.
+            bypassDomains = p[Keys.bypassDomains] ?: d.bypassDomains,
         )
     }.distinctUntilChanged()
 
@@ -62,4 +65,6 @@ class SettingsRepository(context: Context) {
     suspend fun setAutoStartOnMobile(v: Boolean) = store.edit { it[Keys.autoMobile] = v }
     suspend fun setStopOnSsids(s: Set<String>) = store.edit { it[Keys.stopSsids] = s }
     suspend fun setStartOnBoot(v: Boolean) = store.edit { it[Keys.startOnBoot] = v }
+    suspend fun setBypassDomains(s: Set<String>) = store.edit { it[Keys.bypassDomains] = s }
+    suspend fun resetBypassDomains() = store.edit { it.remove(Keys.bypassDomains) }
 }

@@ -5,11 +5,13 @@
 //! through [`engine::Engine`] and [`probe::Prober`].
 //!
 //! * [`tls`] / [`http`] — ClientHello SNI and HTTP Host inspection
+//! * [`bypass`] — domains relayed without desync
 //! * [`desync`] — split / disorder / OOB / TLS record splitting / Host tricks
 //! * [`doh`] / [`resolver`] — encrypted DNS with caching and AAAA suppression
 //! * [`engine`] — userspace TCP/IP stack and session router
 //! * [`probe`] — automatic strategy finder backend
 
+pub mod bypass;
 pub mod config;
 pub mod desync;
 #[cfg(unix)]

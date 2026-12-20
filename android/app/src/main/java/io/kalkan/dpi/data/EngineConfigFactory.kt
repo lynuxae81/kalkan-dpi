@@ -4,6 +4,8 @@ import io.kalkan.dpi.domain.AppSettings
 import io.kalkan.dpi.domain.DnsProvider
 import io.kalkan.dpi.domain.StrategyProfile
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -24,5 +26,6 @@ object EngineConfigFactory {
         put("block_ipv6", settings.blockIpv6)
         put("block_quic", settings.blockQuic)
         put("mtu", MTU)
+        put("bypass_domains", buildJsonArray { settings.bypassDomains.sorted().forEach { add(JsonPrimitive(it)) } })
     }.toString()
 }
