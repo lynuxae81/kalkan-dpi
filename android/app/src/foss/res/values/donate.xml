@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Set these to your own donation page and repository before publishing. -->
+    <string name="donate_label_primary" translatable="false">Liberapay</string>
+    <string name="donate_url_primary" translatable="false">https://liberapay.com/</string>
+    <string name="source_url" translatable="false">https://github.com/</string>
+</resources>

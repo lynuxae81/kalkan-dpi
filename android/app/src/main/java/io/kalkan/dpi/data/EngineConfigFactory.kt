@@ -1,0 +1,28 @@
+package io.kalkan.dpi.data
+
+import io.kalkan.dpi.domain.AppSettings
+import io.kalkan.dpi.domain.DnsProvider
+import io.kalkan.dpi.domain.StrategyProfile
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** Builds the JSON documents understood by `dpi_core::config`. */
+object EngineConfigFactory {
+    const val MTU = 1500
+
+    fun dnsJson(settings: AppSettings): JsonObject = buildJsonObject {
+        val custom = settings.dnsProvider == DnsProvider.CUSTOM && settings.customDohUrl.startsWith("https://")
+        put("provider", if (custom) "custom" else if (settings.dnsProvider == DnsProvider.CUSTOM) "cloudflare" else settings.dnsProvider.id)
+        if (custom) put("custom_url", settings.customDohUrl)
+        put("block_aaaa", settings.blockIpv6)
+    }
+
+    fun engineJson(settings: AppSettings, profile: StrategyProfile): String = buildJsonObject {
+        put("strategy", profile.params)
+        put("dns", dnsJson(settings))
+        put("block_ipv6", settings.blockIpv6)
+        put("block_quic", settings.blockQuic)
+        put("mtu", MTU)
+    }.toString()
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kalkan DPI</string>
+    <string name="tile_label">Kalkan</string>
+    <string name="channel_vpn">Bağlantı durumu</string>
+    <string name="channel_vpn_desc">VPN tüneli çalışırken gösterilir</string>
+</resources>

@@ -1,0 +1,17 @@
+# Build outputs
+rust/target/
+android/.gradle/
+android/.kotlin/
+**/build/
+android/local.properties
+android/.idea/
+*.iml
+
+# Native libs are built by cargo-ndk during the Gradle build
+android/core/native/src/main/jniLibs/
+
+# Release signing (never commit)
+*.jks
+*.keystore
+keystore-base64.txt
+/dist

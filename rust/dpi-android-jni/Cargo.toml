@@ -1,0 +1,20 @@
+[package]
+name = "dpi-android-jni"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "JNI bridge exposing dpi-core to the Android app"
+
+[lib]
+name = "kalkan"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dpi-core = { path = "../dpi-core" }
+jni = "0.21"
+log = "0.4"
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"

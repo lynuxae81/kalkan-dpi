@@ -1,0 +1,4 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class io.kalkan.dpi.**$$serializer { *; }
+-keepclassmembers class io.kalkan.dpi.** { *** Companion; }
+-keepclasseswithmembers class io.kalkan.dpi.** { kotlinx.serialization.KSerializer serializer(...); }
