@@ -25,6 +25,7 @@ object EngineConfigFactory {
         put("dns", dnsJson(settings))
         put("block_ipv6", settings.blockIpv6)
         put("block_quic", settings.blockQuic)
+        put("udp_fake", buildJsonObject { put("enabled", settings.udpDesync) })
         put("mtu", MTU)
         put("bypass_domains", buildJsonArray { settings.bypassDomains.sorted().forEach { add(JsonPrimitive(it)) } })
     }.toString()

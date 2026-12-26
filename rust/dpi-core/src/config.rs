@@ -232,6 +232,23 @@ impl Default for DnsConfig {
     }
 }
 
+/// Decoy datagrams sent before the first real datagram of a UDP flow (see `crate::udp`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UdpFake {
+    pub enabled: bool,
+    /// Number of decoys per flow (at most 20).
+    pub count: u8,
+    /// TTL of the decoys: high enough to pass the DPI, low enough to expire before the server.
+    pub ttl: u8,
+}
+
+impl Default for UdpFake {
+    fn default() -> Self {
+        UdpFake { enabled: false, count: 6, ttl: 6 }
+    }
+}
+
 /// Top level engine configuration passed when the tunnel starts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -250,6 +267,7 @@ pub struct EngineConfig {
     pub tcp_idle_timeout_s: u64,
     /// Domains (and their subdomains) whose connections are relayed without desync.
     pub bypass_domains: Vec<String>,
+    pub udp_fake: UdpFake,
 }
 
 impl Default for EngineConfig {
@@ -265,6 +283,7 @@ impl Default for EngineConfig {
             udp_idle_timeout_s: 60,
             tcp_idle_timeout_s: 600,
             bypass_domains: Vec::new(),
+            udp_fake: UdpFake::default(),
         }
     }
 }
@@ -285,6 +304,13 @@ mod tests {
         assert!(old.bypass_domains.is_empty());
         let new = EngineConfig::from_json(r#"{"bypass_domains":["gov.tr","*.google.com"]}"#).unwrap();
         assert_eq!(new.bypass_domains, vec!["gov.tr", "*.google.com"]);
+    }
+
+    #[test]
+    fn udp_fake_is_off_by_default() {
+        assert!(!EngineConfig::from_json("{}").unwrap().udp_fake.enabled);
+        let on = EngineConfig::from_json(r#"{"udp_fake":{"enabled":true}}"#).unwrap().udp_fake;
+        assert_eq!(on, UdpFake { enabled: true, ..Default::default() });
     }
 
     #[test]

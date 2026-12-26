@@ -44,6 +44,8 @@ data class AppSettings(
     val customDohUrl: String = "",
     val blockIpv6: Boolean = false,
     val blockQuic: Boolean = true,
+    /** Send low-TTL decoy datagrams ahead of each UDP flow. */
+    val udpDesync: Boolean = false,
     val appFilterMode: AppFilterMode = AppFilterMode.ALL,
     val customApps: Set<String> = emptySet(),
     val autoStartOnMobile: Boolean = false,
@@ -76,6 +78,7 @@ data class EngineStats(
     val ipv6_blocked: Long = 0,
     val connect_failures: Long = 0,
     val bypassed: Long = 0,
+    val udp_desync_applied: Long = 0,
 )
 
 sealed interface VpnState {

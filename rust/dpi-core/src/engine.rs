@@ -3,13 +3,13 @@
 //! applying the desync strategy to the first payload.
 
 use crate::bypass::DomainMatcher;
-use crate::config::EngineConfig;
+use crate::config::{EngineConfig, UdpFake};
 use crate::desync;
 use crate::doh::{DohClient, DohEndpoint};
 use crate::net::{self, Protector};
 use crate::resolver::Resolver;
 use crate::stats::{ActiveGuard, Stats, StatsSnapshot};
-use crate::{http, tls};
+use crate::{http, tls, udp};
 use ipstack::{IpStack, IpStackConfig, IpStackStream, IpStackUdpStream, TcpConfig};
 use std::io;
 use std::net::SocketAddr;
@@ -138,11 +138,11 @@ fn dispatch(ctx: &Ctx, sessions: &mut JoinSet<()>, stream: IpStackStream) {
                 }
             });
         }
-        IpStackStream::Udp(udp) => {
-            let dst = udp.peer_addr();
+        IpStackStream::Udp(flow) => {
+            let dst = flow.peer_addr();
             if dst.port() == 53 {
                 let ctx = ctx.clone();
-                sessions.spawn(async move { handle_dns(&ctx, udp).await });
+                sessions.spawn(async move { handle_dns(&ctx, flow).await });
             } else if ctx.config.block_quic && dst.port() == 443 {
                 Stats::inc(&ctx.stats.quic_blocked);
             } else if dst.is_ipv6() && ctx.config.block_ipv6 {
@@ -150,7 +150,9 @@ fn dispatch(ctx: &Ctx, sessions: &mut JoinSet<()>, stream: IpStackStream) {
             } else {
                 let ctx = ctx.clone();
                 sessions.spawn(async move {
-                    if let Err(e) = handle_udp(&ctx, udp, dst).await {
+                    let fake = &ctx.config.udp_fake;
+                    let fake = (fake.enabled && udp::is_eligible(dst.ip())).then_some(fake);
+                    if let Err(e) = handle_udp(&ctx, flow, dst, fake).await {
                         log::debug!("udp {dst}: {e}");
                     }
                 });
@@ -303,23 +305,32 @@ async fn handle_dns(ctx: &Ctx, mut udp: IpStackUdpStream) {
     }
 }
 
-/// Relays a generic UDP flow through a protected socket.
-async fn handle_udp(ctx: &Ctx, mut udp: IpStackUdpStream, dst: SocketAddr) -> io::Result<()> {
+/// Relays a generic UDP flow through a protected socket. With `fake`, decoys go out before the
+/// first datagram the app sends. Generic so it can be tested without a TUN.
+async fn handle_udp<S>(ctx: &Ctx, mut app: S, dst: SocketAddr, mut fake: Option<&UdpFake>) -> io::Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
     let _guard = ActiveGuard::new(&ctx.stats.udp_total, &ctx.stats.udp_active);
     let sock = net::connect_udp(dst, &*ctx.protector).await?;
     let mut from_app = vec![0u8; 65536];
     let mut from_net = vec![0u8; 65536];
     loop {
         tokio::select! {
-            r = udp.read(&mut from_app) => {
+            r = app.read(&mut from_app) => {
                 let n = r?; // TimedOut after the idle timeout ends the flow
                 if n == 0 { break; }
+                if let Some(f) = fake.take() {
+                    if udp::send_decoys(&sock, f).await? > 0 {
+                        Stats::inc(&ctx.stats.udp_desync_applied);
+                    }
+                }
                 sock.send(&from_app[..n]).await?;
                 Stats::add(&ctx.stats.bytes_up, n as u64);
             }
             r = sock.recv(&mut from_net) => {
                 let n = r?;
-                udp.write_all(&from_net[..n]).await?;
+                app.write_all(&from_net[..n]).await?;
                 Stats::add(&ctx.stats.bytes_down, n as u64);
             }
         }
@@ -428,6 +439,51 @@ mod tests {
         let (ch, got, s) = session_bytes("discord.com", &["gov.tr", "evildiscord.com"]).await;
         assert_ne!(got, ch, "tlsrec must have rewritten the record");
         assert_eq!((s.bypassed, s.desync_applied), (0, 1));
+    }
+
+    /// Sends two datagrams through `handle_udp`; returns what the server received, and the stats.
+    async fn udp_session(fake: Option<UdpFake>) -> (Vec<Vec<u8>>, StatsSnapshot) {
+        let server = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let dst = server.local_addr().unwrap();
+        let ctx = Shared::new(EngineConfig::default(), Arc::new(net::NoProtect)).unwrap();
+        let (mut app, engine_side) = tokio::io::duplex(4096);
+        let ctx2 = ctx.clone();
+        let session = tokio::spawn(async move { handle_udp(&ctx2, engine_side, dst, fake.as_ref()).await });
+        let mut got = Vec::new();
+        let mut buf = [0u8; 256];
+        for msg in [b"first".as_slice(), b"second"] {
+            app.write_all(msg).await.unwrap();
+            loop {
+                let (n, from) = tokio::time::timeout(Duration::from_secs(5), server.recv_from(&mut buf)).await.unwrap().unwrap();
+                got.push(buf[..n].to_vec());
+                if &buf[..n] == msg {
+                    server.send_to(b"reply", from).await.unwrap();
+                    break;
+                }
+            }
+            let mut reply = [0u8; 5];
+            app.read_exact(&mut reply).await.unwrap();
+            assert_eq!(&reply, b"reply");
+        }
+        drop(app);
+        session.await.unwrap().unwrap();
+        (got, ctx.stats.snapshot())
+    }
+
+    #[tokio::test]
+    async fn udp_decoys_precede_only_the_first_datagram() {
+        let (got, s) = udp_session(Some(UdpFake { enabled: true, count: 3, ttl: 4 })).await;
+        assert_eq!(got.len(), 5);
+        assert!(got[..3].iter().all(|d| d == &vec![0u8; 64]));
+        assert_eq!(got[3..], [b"first".to_vec(), b"second".to_vec()]);
+        assert_eq!(s.udp_desync_applied, 1);
+    }
+
+    #[tokio::test]
+    async fn udp_is_untouched_without_decoys() {
+        let (got, s) = udp_session(None).await;
+        assert_eq!(got, [b"first".to_vec(), b"second".to_vec()]);
+        assert_eq!(s.udp_desync_applied, 0);
     }
 
     /// Server-speaks-first protocols must not be blocked by the first-payload wait.

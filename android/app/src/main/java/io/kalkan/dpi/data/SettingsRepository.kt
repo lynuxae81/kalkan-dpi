@@ -27,6 +27,7 @@ class SettingsRepository(context: Context) {
         val customDoh = stringPreferencesKey("custom_doh_url")
         val blockIpv6 = booleanPreferencesKey("block_ipv6")
         val blockQuic = booleanPreferencesKey("block_quic")
+        val udpDesync = booleanPreferencesKey("udp_desync")
         val appFilter = stringPreferencesKey("app_filter_mode")
         val customApps = stringSetPreferencesKey("custom_apps")
         val autoMobile = booleanPreferencesKey("auto_start_mobile")
@@ -43,6 +44,7 @@ class SettingsRepository(context: Context) {
             customDohUrl = p[Keys.customDoh] ?: d.customDohUrl,
             blockIpv6 = p[Keys.blockIpv6] ?: d.blockIpv6,
             blockQuic = p[Keys.blockQuic] ?: d.blockQuic,
+            udpDesync = p[Keys.udpDesync] ?: d.udpDesync,
             appFilterMode = p[Keys.appFilter]?.let { n -> AppFilterMode.entries.firstOrNull { it.name == n } } ?: d.appFilterMode,
             customApps = p[Keys.customApps] ?: d.customApps,
             autoStartOnMobile = p[Keys.autoMobile] ?: d.autoStartOnMobile,
@@ -60,6 +62,7 @@ class SettingsRepository(context: Context) {
     suspend fun setCustomDohUrl(url: String) = store.edit { it[Keys.customDoh] = url.trim() }
     suspend fun setBlockIpv6(v: Boolean) = store.edit { it[Keys.blockIpv6] = v }
     suspend fun setBlockQuic(v: Boolean) = store.edit { it[Keys.blockQuic] = v }
+    suspend fun setUdpDesync(v: Boolean) = store.edit { it[Keys.udpDesync] = v }
     suspend fun setAppFilterMode(m: AppFilterMode) = store.edit { it[Keys.appFilter] = m.name }
     suspend fun setCustomApps(apps: Set<String>) = store.edit { it[Keys.customApps] = apps }
     suspend fun setAutoStartOnMobile(v: Boolean) = store.edit { it[Keys.autoMobile] = v }

@@ -56,6 +56,7 @@ class SettingsViewModel(val c: AppContainer) : ViewModel() {
     fun setCustomDoh(ctx: Context, url: String) = change(ctx) { c.settings.setCustomDohUrl(url) }
     fun setBlockIpv6(ctx: Context, v: Boolean) = change(ctx) { c.settings.setBlockIpv6(v) }
     fun setBlockQuic(ctx: Context, v: Boolean) = change(ctx) { c.settings.setBlockQuic(v) }
+    fun setUdpDesync(ctx: Context, v: Boolean) = change(ctx) { c.settings.setUdpDesync(v) }
     fun setFilter(ctx: Context, m: AppFilterMode) = change(ctx) { c.settings.setAppFilterMode(m) }
 }
 
@@ -108,6 +109,11 @@ fun SettingsScreen(vm: SettingsViewModel, onOpenAppPicker: () -> Unit) {
                 "Tarayıcıları DPI atlatmanın uygulandığı TCP/TLS'e yönlendirir. Önerilir.",
                 s.blockQuic,
             ) { vm.setBlockQuic(ctx, it) }
+            SwitchRow(
+                "UDP atlatma (deneysel)",
+                "Sesli görüşme ve oyun bağlantılarının başına sahte paketler ekler. Bunlar zaten çalışıyorsa kapalı bırak.",
+                s.udpDesync,
+            ) { vm.setUdpDesync(ctx, it) }
         }
 
         SectionCard("Uygulama filtreleri") {

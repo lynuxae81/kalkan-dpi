@@ -107,6 +107,7 @@ fun ConnectionScreen(vm: ConnectionViewModel) {
                 StatRow("TCP bağlantı (aktif / toplam)", "${stats.tcp_active} / ${stats.tcp_total}")
                 StatRow("Desync uygulanan", "${stats.desync_applied}")
                 StatRow("Muaf geçen", "${stats.bypassed}")
+                if (stats.udp_desync_applied > 0) StatRow("UDP atlatma uygulanan", "${stats.udp_desync_applied}")
                 StatRow("DNS sorgu (önbellek)", "${stats.dns_queries} (${stats.dns_cache_hits})")
                 if (stats.dns_failures > 0) StatRow("DoH hatası", "${stats.dns_failures}")
                 StatRow("Engellenen QUIC / IPv6", "${stats.quic_blocked} / ${stats.ipv6_blocked}")

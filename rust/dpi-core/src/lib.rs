@@ -7,6 +7,7 @@
 //! * [`tls`] / [`http`] — ClientHello SNI and HTTP Host inspection
 //! * [`bypass`] — domains relayed without desync
 //! * [`desync`] — split / disorder / OOB / TLS record splitting / Host tricks
+//! * [`udp`] — optional low-TTL decoys for UDP flows
 //! * [`doh`] / [`resolver`] — encrypted DNS with caching and AAAA suppression
 //! * [`engine`] — userspace TCP/IP stack and session router
 //! * [`probe`] — automatic strategy finder backend
@@ -25,8 +26,9 @@ pub mod probe;
 pub mod resolver;
 pub mod stats;
 pub mod tls;
+pub mod udp;
 
-pub use config::{DesyncMode, DnsConfig, EngineConfig, HttpTricks, PosSpec, Strategy};
+pub use config::{DesyncMode, DnsConfig, EngineConfig, HttpTricks, PosSpec, Strategy, UdpFake};
 pub use engine::Engine;
 pub use net::{NoProtect, SocketProtector};
 pub use probe::{ProbeReport, Prober};
