@@ -1,7 +1,7 @@
 //! The desync engine: turns a strategy + first payload into a sequence of socket writes.
 
 use crate::config::{DesyncMode, Strategy};
-use crate::{http, tls};
+use crate::{bypass, fake, http, net, tls};
 use socket2::SockRef;
 use std::io;
 use std::time::Duration;
@@ -23,6 +23,8 @@ pub struct Plan {
     pub cuts: Vec<usize>,
     pub kind: PayloadKind,
     pub host: Option<String>,
+    /// Set by [`send`] when a fake-SNI decoy went out first.
+    pub fake_sent: bool,
 }
 
 impl Plan {
@@ -59,7 +61,7 @@ pub fn plan(strategy: &Strategy, payload: &[u8]) -> Plan {
         PayloadKind::Other => false,
     };
     if !enabled {
-        return Plan { data: payload.to_vec(), cuts: vec![], kind, host: host_name };
+        return Plan { data: payload.to_vec(), cuts: vec![], kind, host: host_name, fake_sent: false };
     }
 
     // Cut points on the original payload.
@@ -105,7 +107,7 @@ pub fn plan(strategy: &Strategy, payload: &[u8]) -> Plan {
     cuts.retain(|&c| c > 0 && c < data.len());
     cuts.sort_unstable();
     cuts.dedup();
-    Plan { data, cuts, kind, host: host_name }
+    Plan { data, cuts, kind, host: host_name, fake_sent: false }
 }
 
 fn get_ttl(stream: &TcpStream, v6: bool) -> io::Result<u32> {
@@ -132,10 +134,70 @@ async fn pause(ms: u64) {
     }
 }
 
+/// The decoy ClientHello for this payload, or `None` when fake SNI is off or does not apply.
+fn decoy_for(strategy: &Strategy, plan: &Plan, peer: std::net::IpAddr) -> Option<Vec<u8>> {
+    if plan.kind != PayloadKind::Tls || !strategy.apply_tls || plan.host.is_none() || !net::is_public(peer) {
+        return None;
+    }
+    let host = bypass::normalize(strategy.fake_sni.as_deref()?)?;
+    fake::client_hello(&host, plan.data.len())
+}
+
+/// Sends everything but the last byte with the content of `decoy` and a low TTL, then puts the real
+/// bytes in its place for the kernel to retransmit. The last byte, sent normally by the caller,
+/// makes the server report the gap at once. The segments follow `plan.cuts`; the low TTL takes the
+/// place of disorder, and OOB is not used.
+/// Returns how many bytes are queued; 0 means that nothing was sent.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+async fn send_decoy(stream: &TcpStream, strategy: &Strategy, plan: &Plan, decoy: &[u8]) -> io::Result<usize> {
+    let end = plan.data.len() - 1;
+    if !fake::supported() {
+        return Ok(0);
+    }
+    let file = match fake::SwapFile::new(&decoy[..end]) {
+        Ok(f) => f,
+        Err(e) => {
+            log::warn!("fake SNI unavailable: {e}");
+            return Ok(0);
+        }
+    };
+    let v6 = stream.peer_addr()?.is_ipv6();
+    let orig = get_ttl(stream, v6)?;
+    set_ttl(stream, v6, strategy.fake_ttl.max(1) as u32)?;
+    let mut sent = 0;
+    for to in plan.cuts.iter().copied().filter(|&c| c < end).chain([end]) {
+        sent += file.send(stream, sent, to);
+        if sent < to {
+            break;
+        }
+    }
+    if sent > 0 {
+        // Let the decoy leave the device before its bytes change.
+        pause(strategy.delay_ms.max(5)).await;
+        // Must come before the TTL is restored, or a retransmitted decoy could reach the server.
+        file.replace(&plan.data[..end])?;
+    }
+    set_ttl(stream, v6, orig)?;
+    Ok(sent)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+async fn send_decoy(_: &TcpStream, _: &Strategy, _: &Plan, _: &[u8]) -> io::Result<usize> {
+    Ok(0)
+}
+
 /// Sends `payload` over a connected, TCP_NODELAY stream applying `strategy`.
 /// Returns the plan that was executed (useful for logging/stats).
 pub async fn send(stream: &mut TcpStream, strategy: &Strategy, payload: &[u8]) -> io::Result<Plan> {
-    let plan = plan(strategy, payload);
+    let mut plan = plan(strategy, payload);
+    if let Some(decoy) = decoy_for(strategy, &plan, stream.peer_addr()?.ip()) {
+        let sent = send_decoy(stream, strategy, &plan, &decoy).await?;
+        if sent > 0 {
+            stream.write_all(&plan.data[sent..]).await?;
+            plan.fake_sent = true;
+            return Ok(plan);
+        }
+    }
     if plan.cuts.is_empty() || strategy.mode == DesyncMode::None {
         stream.write_all(&plan.data).await?;
         return Ok(plan);
@@ -219,6 +281,23 @@ mod tests {
         let p = plan(&strat(DesyncMode::Disorder, &["1"]), b"SSH-2.0-OpenSSH\r\n");
         assert_eq!(p.kind, PayloadKind::Other);
         assert!(p.cuts.is_empty());
+    }
+
+    #[test]
+    fn decoy_only_for_tls_to_public_hosts() {
+        let public = "1.1.1.1".parse().unwrap();
+        let mut s = strat(DesyncMode::Split, &["1"]);
+        let hello = plan(&s, &client_hello("discord.com"));
+        assert!(decoy_for(&s, &hello, public).is_none(), "off by default");
+        s.fake_sni = Some("WWW.google.com.".into());
+        let decoy = decoy_for(&s, &hello, public).unwrap();
+        assert_eq!(decoy.len(), hello.data.len());
+        assert_eq!(tls::parse_sni(&decoy).unwrap().host, "www.google.com");
+        assert!(decoy_for(&s, &hello, "192.168.1.5".parse().unwrap()).is_none());
+        let http = plan(&s, b"GET / HTTP/1.1\r\nHost: a.example\r\n\r\n");
+        assert!(decoy_for(&s, &http, public).is_none());
+        s.fake_sni = Some("not a host".into());
+        assert!(decoy_for(&s, &hello, public).is_none());
     }
 
     /// End-to-end over loopback: every mode must deliver the exact bytes to the server.

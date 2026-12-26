@@ -172,7 +172,7 @@ class KalkanVpnService : VpnService() {
     private suspend fun startTunnelLocked() {
         VpnController.update(VpnState.Connecting)
         val settings = container.settings.current()
-        val profile = container.strategies.findOrDefault(settings.selectedStrategyId)
+        val profile = container.strategies.selected(settings)
         stopEngineLocked()
 
         val pfd: ParcelFileDescriptor = try {

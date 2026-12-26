@@ -47,7 +47,7 @@ class ConnectionViewModel(private val c: AppContainer) : ViewModel() {
     val state = VpnController.state
     val stats = VpnController.stats
     val settings = c.settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
-    fun profileName(id: String) = c.strategies.findOrDefault(id).name
+    fun profileName(settings: AppSettings) = c.strategies.selected(settings).name
 }
 
 /** Requests the VPN consent dialog if needed, then connects. */
@@ -94,7 +94,7 @@ fun ConnectionScreen(vm: ConnectionViewModel) {
         StatusSubtitle(state)
 
         SectionCard("Aktif strateji") {
-            Text(vm.profileName(settings.selectedStrategyId), style = MaterialTheme.typography.bodyLarge)
+            Text(vm.profileName(settings), style = MaterialTheme.typography.bodyLarge)
             Text(
                 "DNS: ${settings.dnsProvider.label} · ${settings.appFilterMode.label}",
                 style = MaterialTheme.typography.bodySmall,
@@ -107,6 +107,7 @@ fun ConnectionScreen(vm: ConnectionViewModel) {
                 StatRow("TCP bağlantı (aktif / toplam)", "${stats.tcp_active} / ${stats.tcp_total}")
                 StatRow("Desync uygulanan", "${stats.desync_applied}")
                 StatRow("Muaf geçen", "${stats.bypassed}")
+                if (stats.fake_sni_applied > 0) StatRow("Sahte SNI gönderilen", "${stats.fake_sni_applied}")
                 if (stats.udp_desync_applied > 0) StatRow("UDP atlatma uygulanan", "${stats.udp_desync_applied}")
                 StatRow("DNS sorgu (önbellek)", "${stats.dns_queries} (${stats.dns_cache_hits})")
                 if (stats.dns_failures > 0) StatRow("DoH hatası", "${stats.dns_failures}")

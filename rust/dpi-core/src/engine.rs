@@ -151,7 +151,7 @@ fn dispatch(ctx: &Ctx, sessions: &mut JoinSet<()>, stream: IpStackStream) {
                 let ctx = ctx.clone();
                 sessions.spawn(async move {
                     let fake = &ctx.config.udp_fake;
-                    let fake = (fake.enabled && udp::is_eligible(dst.ip())).then_some(fake);
+                    let fake = (fake.enabled && net::is_public(dst.ip())).then_some(fake);
                     if let Err(e) = handle_udp(&ctx, flow, dst, fake).await {
                         log::debug!("udp {dst}: {e}");
                     }
@@ -274,7 +274,10 @@ where
     } else if !first.is_empty() {
         let plan = desync::send(&mut server, &cfg.strategy, &first).await?;
         Stats::add(&stats.bytes_up, first.len() as u64);
-        if !plan.cuts.is_empty() || plan.data.len() != first.len() {
+        if plan.fake_sent {
+            Stats::inc(&stats.fake_sni_applied);
+        }
+        if plan.fake_sent || !plan.cuts.is_empty() || plan.data.len() != first.len() {
             Stats::inc(&stats.desync_applied);
             log::debug!("desync {:?} host={:?} cuts={:?}", plan.kind, plan.host, plan.cuts);
         }
@@ -321,7 +324,8 @@ where
                 let n = r?; // TimedOut after the idle timeout ends the flow
                 if n == 0 { break; }
                 if let Some(f) = fake.take() {
-                    if udp::send_decoys(&sock, f).await? > 0 {
+                    let payload = udp::decoy_payload(ctx.config.strategy.fake_sni.as_deref());
+                    if udp::send_decoys(&sock, f, &payload).await? > 0 {
                         Stats::inc(&ctx.stats.udp_desync_applied);
                     }
                 }
@@ -442,15 +446,17 @@ mod tests {
     }
 
     /// Sends two datagrams through `handle_udp`; returns what the server received, and the stats.
-    async fn udp_session(fake: Option<UdpFake>) -> (Vec<Vec<u8>>, StatsSnapshot) {
+    async fn udp_session(fake: Option<UdpFake>, sni: Option<&str>) -> (Vec<Vec<u8>>, StatsSnapshot) {
         let server = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let dst = server.local_addr().unwrap();
-        let ctx = Shared::new(EngineConfig::default(), Arc::new(net::NoProtect)).unwrap();
+        let mut config = EngineConfig::default();
+        config.strategy.fake_sni = sni.map(String::from);
+        let ctx = Shared::new(config, Arc::new(net::NoProtect)).unwrap();
         let (mut app, engine_side) = tokio::io::duplex(4096);
         let ctx2 = ctx.clone();
         let session = tokio::spawn(async move { handle_udp(&ctx2, engine_side, dst, fake.as_ref()).await });
         let mut got = Vec::new();
-        let mut buf = [0u8; 256];
+        let mut buf = [0u8; 2048];
         for msg in [b"first".as_slice(), b"second"] {
             app.write_all(msg).await.unwrap();
             loop {
@@ -472,7 +478,7 @@ mod tests {
 
     #[tokio::test]
     async fn udp_decoys_precede_only_the_first_datagram() {
-        let (got, s) = udp_session(Some(UdpFake { enabled: true, count: 3, ttl: 4 })).await;
+        let (got, s) = udp_session(Some(UdpFake { enabled: true, count: 3, ttl: 4 }), None).await;
         assert_eq!(got.len(), 5);
         assert!(got[..3].iter().all(|d| d == &vec![0u8; 64]));
         assert_eq!(got[3..], [b"first".to_vec(), b"second".to_vec()]);
@@ -480,8 +486,15 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn udp_decoys_carry_the_fake_sni() {
+        let (got, _) = udp_session(Some(UdpFake { enabled: true, count: 2, ttl: 4 }), Some("www.google.com")).await;
+        assert_eq!(got.len(), 4);
+        assert!(got[..2].iter().all(|d| d.len() == 1200 && d[1..5] == [0, 0, 0, 1]));
+    }
+
+    #[tokio::test]
     async fn udp_is_untouched_without_decoys() {
-        let (got, s) = udp_session(None).await;
+        let (got, s) = udp_session(None, Some("www.google.com")).await;
         assert_eq!(got, [b"first".to_vec(), b"second".to_vec()]);
         assert_eq!(s.udp_desync_applied, 0);
     }

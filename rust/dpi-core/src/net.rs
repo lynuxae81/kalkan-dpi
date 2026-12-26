@@ -2,7 +2,7 @@
 
 use socket2::{Domain, Protocol, Socket, Type};
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpSocket, TcpStream, UdpSocket};
@@ -46,6 +46,20 @@ fn new_socket(addr: &SocketAddr, ty: Type, proto: Protocol, protector: &dyn Sock
     Ok(sock)
 }
 
+/// False for local addresses. Low-TTL decoys are only sent to public ones: on a local network they
+/// would not expire on the way.
+pub fn is_public(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            !(v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_multicast() || v4.is_broadcast() || v4.is_unspecified())
+        }
+        IpAddr::V6(v6) => {
+            let local = matches!(v6.segments()[0], 0xfc00..=0xfdff | 0xfe80..=0xfebf);
+            !(local || v6.is_loopback() || v6.is_multicast() || v6.is_unspecified())
+        }
+    }
+}
+
 /// Opens a protected, TCP_NODELAY connection.
 pub async fn connect_tcp(addr: SocketAddr, protector: &dyn SocketProtector, timeout: Duration) -> io::Result<TcpStream> {
     let sock = new_socket(&addr, Type::STREAM, Protocol::TCP, protector)?;
@@ -68,3 +82,18 @@ pub async fn connect_udp(addr: SocketAddr, protector: &dyn SocketProtector) -> i
     udp.connect(addr).await?;
     Ok(udp)
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_addresses() {
+        for ip in ["1.1.1.1", "66.22.196.1", "2606:4700::1111"] {
+            assert!(is_public(ip.parse().unwrap()), "{ip}");
+        }
+        for ip in ["192.168.1.1", "10.0.0.1", "127.0.0.1", "169.254.1.1", "224.0.0.251", "255.255.255.255", "::1", "fd00::1", "fe80::1", "ff02::fb"] {
+            assert!(!is_public(ip.parse().unwrap()), "{ip}");
+        }
+    }
+}
+

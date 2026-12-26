@@ -46,6 +46,11 @@ data class AppSettings(
     val blockQuic: Boolean = true,
     /** Send low-TTL decoy datagrams ahead of each UDP flow. */
     val udpDesync: Boolean = false,
+    /** Send a decoy ClientHello for [fakeSniHost] ahead of the real one. */
+    val fakeSni: Boolean = false,
+    val fakeSniHost: String = DEFAULT_FAKE_SNI,
+    /** TTL of the TCP and UDP decoys. */
+    val fakeTtl: Int = DEFAULT_FAKE_TTL,
     val appFilterMode: AppFilterMode = AppFilterMode.ALL,
     val customApps: Set<String> = emptySet(),
     val autoStartOnMobile: Boolean = false,
@@ -53,11 +58,16 @@ data class AppSettings(
     val startOnBoot: Boolean = false,
     /** Hosts relayed without desync; see [BypassDomains]. */
     val bypassDomains: Set<String> = BypassDomains.DEFAULTS,
+    /** Profiles made by the user; the finder tests them too. */
+    val customStrategies: List<StrategyProfile> = emptyList(),
 ) {
     val automationEnabled: Boolean get() = autoStartOnMobile || stopOnSsids.isNotEmpty()
 
     companion object {
         const val DEFAULT_STRATEGY_ID = "gen-tlsrec-split-sni"
+        const val DEFAULT_FAKE_SNI = "www.google.com"
+        const val DEFAULT_FAKE_TTL = 5
+        val FAKE_TTL_RANGE = 1..20
     }
 }
 
@@ -79,6 +89,7 @@ data class EngineStats(
     val connect_failures: Long = 0,
     val bypassed: Long = 0,
     val udp_desync_applied: Long = 0,
+    val fake_sni_applied: Long = 0,
 )
 
 sealed interface VpnState {

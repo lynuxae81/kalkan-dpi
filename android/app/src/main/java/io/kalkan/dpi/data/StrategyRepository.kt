@@ -14,10 +14,13 @@ class StrategyRepository(private val context: Context) {
         context.assets.open("strategies.json").bufferedReader().use { json.decodeFromString(StrategyCatalog.serializer(), it.readText()) }
     }
 
-    fun find(id: String): StrategyProfile? = catalog.profiles.firstOrNull { it.id == id }
-
-    fun findOrDefault(id: String): StrategyProfile =
-        find(id) ?: find(AppSettings.DEFAULT_STRATEGY_ID) ?: catalog.profiles.first()
+    /** The profile chosen in [settings], custom ones included; the default when it no longer exists. */
+    fun selected(settings: AppSettings): StrategyProfile {
+        val all = settings.customStrategies + catalog.profiles
+        return all.firstOrNull { it.id == settings.selectedStrategyId }
+            ?: all.firstOrNull { it.id == AppSettings.DEFAULT_STRATEGY_ID }
+            ?: catalog.profiles.first()
+    }
 
     fun categoryName(id: String): String = catalog.categories.firstOrNull { it.id == id }?.name ?: id
 }

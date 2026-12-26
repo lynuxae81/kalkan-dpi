@@ -288,6 +288,23 @@ mod tests {
         assert!(r.contains("\"total\":0"));
     }
 
+    /// The shape and position syntax written by the app's strategy editor (`StrategyForm.toParams`).
+    #[test]
+    fn editor_strategies_parse() {
+        for pos in ["1", "sni", "SNI+2", "host-1", "sni_mid", "host_mid", "mid", "sni_end-1", "host_end", "end"] {
+            let json = serde_json::json!({
+                "mode": "disoob", "positions": [pos], "delay_ms": 1000, "tls_record_split": pos, "disorder_ttl": 255,
+                "http": { "header_mixcase": true, "domain_mixcase": false, "remove_space": true }
+            });
+            let s: Strategy = serde_json::from_value(json).unwrap_or_else(|e| panic!("{pos}: {e}"));
+            assert_eq!(s.positions.len(), 1);
+            assert!(s.http.header_mixcase && s.http.remove_space);
+        }
+        for mode in ["none", "split", "disorder", "oob", "disoob"] {
+            serde_json::from_value::<Strategy>(serde_json::json!({ "mode": mode })).unwrap();
+        }
+    }
+
     /// Every profile shipped in the Android assets must be accepted by the engine.
     #[test]
     fn shipped_strategies_parse() {

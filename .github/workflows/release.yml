@@ -58,6 +58,9 @@ jobs:
         working-directory: rust
         run: cargo test --workspace
 
+      - name: Fake SNI kernel test
+        run: bash scripts/test-fake-sni.sh
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 

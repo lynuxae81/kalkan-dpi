@@ -56,13 +56,13 @@ data class FinderProgress(
 class StrategyFinder(private val json: Json = Json { ignoreUnknownKeys = true }) {
 
     fun run(catalog: StrategyCatalog, settings: AppSettings, timeoutMs: Int = 6000): Flow<FinderProgress> = flow {
-        val profiles = catalog.profiles
+        val profiles = settings.customStrategies + catalog.profiles
         val hosts = JsonArray(catalog.targets.map { JsonPrimitive(it) }).toString()
         val dns = EngineConfigFactory.dnsJson(settings).toString()
         val results = mutableListOf<FinderResult>()
         emit(FinderProgress(0, profiles.size, profiles.firstOrNull(), emptyList(), false))
         profiles.forEachIndexed { i, p ->
-            val raw = NativeCore.nativeProbe(p.params.toString(), hosts, dns, timeoutMs.toLong())
+            val raw = NativeCore.nativeProbe(EngineConfigFactory.strategyJson(settings, p).toString(), hosts, dns, timeoutMs.toLong())
             val report = runCatching { json.decodeFromString(ProbeReport.serializer(), raw) }
                 .getOrElse { ProbeReport(error = it.message ?: "parse error") }
             results += FinderResult(p, report)

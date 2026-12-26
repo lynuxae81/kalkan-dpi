@@ -7,6 +7,7 @@
 //! * [`tls`] / [`http`] — ClientHello SNI and HTTP Host inspection
 //! * [`bypass`] — domains relayed without desync
 //! * [`desync`] — split / disorder / OOB / TLS record splitting / Host tricks
+//! * [`fake`] — decoy ClientHello with a chosen SNI
 //! * [`udp`] — optional low-TTL decoys for UDP flows
 //! * [`doh`] / [`resolver`] — encrypted DNS with caching and AAAA suppression
 //! * [`engine`] — userspace TCP/IP stack and session router
@@ -20,6 +21,7 @@ pub mod device;
 pub mod dns;
 pub mod doh;
 pub mod engine;
+pub mod fake;
 pub mod http;
 pub mod net;
 pub mod probe;

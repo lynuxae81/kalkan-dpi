@@ -177,6 +177,10 @@ pub struct Strategy {
     pub apply_tls: bool,
     /// Apply to plain HTTP requests.
     pub apply_http: bool,
+    /// Show this hostname to the DPI in a decoy ClientHello (see `crate::fake`). Off when unset.
+    pub fake_sni: Option<String>,
+    /// TTL of the decoy. If it reaches the server the connection breaks, so keep it low.
+    pub fake_ttl: u8,
 }
 
 impl Default for Strategy {
@@ -191,6 +195,8 @@ impl Default for Strategy {
             oob_byte: b'a',
             apply_tls: true,
             apply_http: true,
+            fake_sni: None,
+            fake_ttl: 5,
         }
     }
 }
@@ -200,6 +206,7 @@ impl Strategy {
         (self.mode == DesyncMode::None || self.positions.is_empty())
             && self.tls_record_split.is_none()
             && !self.http.any()
+            && self.fake_sni.is_none()
     }
 }
 

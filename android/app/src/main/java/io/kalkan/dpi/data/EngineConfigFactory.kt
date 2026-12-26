@@ -20,12 +20,24 @@ object EngineConfigFactory {
         put("block_aaaa", settings.blockIpv6)
     }
 
+    /** The profile plus the user options that apply to every profile. Also used by the finder. */
+    fun strategyJson(settings: AppSettings, profile: StrategyProfile): JsonObject = buildJsonObject {
+        profile.params.forEach { (k, v) -> put(k, v) }
+        if (settings.fakeSni) {
+            put("fake_sni", settings.fakeSniHost)
+            put("fake_ttl", settings.fakeTtl)
+        }
+    }
+
     fun engineJson(settings: AppSettings, profile: StrategyProfile): String = buildJsonObject {
-        put("strategy", profile.params)
+        put("strategy", strategyJson(settings, profile))
         put("dns", dnsJson(settings))
         put("block_ipv6", settings.blockIpv6)
         put("block_quic", settings.blockQuic)
-        put("udp_fake", buildJsonObject { put("enabled", settings.udpDesync) })
+        put("udp_fake", buildJsonObject {
+            put("enabled", settings.udpDesync)
+            put("ttl", settings.fakeTtl)
+        })
         put("mtu", MTU)
         put("bypass_domains", buildJsonArray { settings.bypassDomains.sorted().forEach { add(JsonPrimitive(it)) } })
     }.toString()
